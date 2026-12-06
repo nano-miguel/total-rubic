@@ -63,15 +63,14 @@ template <typename T> inline void secure_c_container(T& container) {
 inline bool ct_compare(
   const uint8_t* a, 
   const uint8_t* b, size_t len) {
-
     volatile uint8_t diff = 0;
     for (size_t i = 0; i < len; ++i) diff |= (a[i] ^ b[i]);
     return diff == 0;
 }
 
 template <typename T> inline bool secure_compare(const T& a, const T& b) {
-  
-  if (a.size() != b.size()) return false;
+  if (a.size() != b.size()) 
+    return false;
     return ct_compare(
     reinterpret_cast<const uint8_t*>(a.data()),              
     reinterpret_cast<const uint8_t*>(b.data()),
