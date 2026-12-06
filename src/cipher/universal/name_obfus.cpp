@@ -445,7 +445,6 @@ std::string NameObfus::obfuscate_name(const std::string& original_name) {
             name_cache[idx]->hits = 1;
         }
         return result;
-
     } catch (const std::exception&) {
         return "file_" + std::to_string(SecureRandom::random_uint64()) + ".enc";
     }
@@ -495,7 +494,6 @@ std::string NameObfus::deobfuscate_name(const std::string& obfuscated_name) {
             name_cache[idx]->hits = 1;
         }
         return original_name;
-
     } catch (const std::exception&) {
         return "restored_" + obfuscated_name;
     }
