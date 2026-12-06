@@ -346,7 +346,6 @@ bool HeaderProcessEncrypt(
     Botan::secure_vector<uint8_t>& xts_key,
         FSInfo& fs_info,
         std::function<void(LogLevel, LogEvent, const std::string&)> log) {
-
         log(LogLevel::Info, 
             LogEvent::SaltGenerating, "");
     auto kdf_salt = KeyDeriv::generateSalt(KDF_SALT_SIZE);
@@ -417,7 +416,6 @@ bool HeaderProcessEncrypt(
     if (!guard.valid()) 
         return false;
     if (!safe_pwrite(fd, &hdr, sizeof(hdr), HEADER_OFFSET_SECTORS * SECTOR_SIZE)) {
-
             log(LogLevel::Error, 
                 LogEvent::HeaderWriting, strerror(errno));
          return false;
@@ -444,7 +442,6 @@ bool HeaderProcessDecrypt(
     uint64_t& data_start_sector,
     FSInfo& fs_info,
     std::function<void(LogLevel, LogEvent, const std::string&)> log) {
-
     EncUnitHdr hdr;
     log(LogLevel::Info, 
         LogEvent::HeaderVerified, "reading");
@@ -492,7 +489,6 @@ bool HeaderProcessDecrypt(
             return false;
         }
     } catch (const std::exception& e) {
-
         log(LogLevel::Error, 
             LogEvent::KmacError, e.what());
         return false;
