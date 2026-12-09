@@ -36,14 +36,19 @@ private:
     
     void renderProcessConfirmation(const StorUnit& unit, bool encrypt, const std::string& keyword);
     void printStats(const UnitEncryptor::Stats& stats);
+    
+    // Helpers para bajar complejidad de processUnit
+    bool checkPreconditions(StorUnit& unit, bool encrypt); // <-- QUITADO EL CONST AQUÍ
+    void handleSuccess(StorUnit& unit, bool encrypt, bool delegating);
     bool processUnit(StorUnit& unit, bool encrypt);
+    
     static const char* getDevTypeColor(DevType type);
 
     void showFormatMenu(StorUnit& unit);
     void renderUnitMenu(const StorUnit& u);
     
     // Helpers para handleUnitMenuChoice (bajar complejidad)
-    void unitMenu(StorUnit& u); // <--- FALTABA ESTA
+    void unitMenu(StorUnit& u);
     void handleUnitMenuChoice(const std::string& c, StorUnit& u);
     void actionEncryptDecrypt(StorUnit& u);
     void actionMount(StorUnit& u);
@@ -54,6 +59,7 @@ private:
     // Helpers para renderMainMenu (bajar complejidad)
     void renderMainMenu(const std::vector<StorUnit>& units);
     void printUnitList(const std::vector<StorUnit>& units);
+    void printSingleUnit(const StorUnit& u, size_t i);
     void handleMainMenuChoice(const std::string& c, std::vector<StorUnit>& units);
 
 public:
