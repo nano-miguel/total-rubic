@@ -37,7 +37,6 @@ Botan::secure_vector<uint8_t> UniversalCipherUI::get_secure_bytes(const std::str
     disable_echo();
     Botan::secure_vector<uint8_t> secret;
     char c;
-
     while (true) {
         ssize_t n = ::read(STDIN_FILENO, &c, 1);
         if (n != 1) break;
@@ -126,9 +125,9 @@ void UniversalCipherUI::onCoreProgress(size_t current, size_t total, const std::
 }
 
 void UniversalCipherUI::menu_line(const std::string& marker, const std::string& label) {
-    std::string plain = " " + marker + " " + label;
-    std::cout << BLUE << "│" << GREEN << " " << marker << " " << MAGENTA << label << pad_to(plain, 68) << BLUE
-              << "│" << RESET << "\n";
+    std::string plain = "  " + marker + " " + label;
+    std::cout << BLUE << "│" << GREEN << "  " << marker << " " << MAGENTA << label
+              << pad_to(plain, 68) << BLUE << "│" << RESET << "\n";
 }
 
 // ==========================================
@@ -137,7 +136,6 @@ void UniversalCipherUI::menu_line(const std::string& marker, const std::string& 
 UniversalCipherUI::UniversalCipherUI(UniversalCipher& core, KeyManager* km) : core_(core), keyManager_(km) {
     instance = this;
     setupSignalHandlers();
-
     core_.setLogCallback([this](univ_log::LogLevel level, univ_log::LogEvent event, const std::string& data) {
         this->onCoreLog(level, event, data);
     });
@@ -160,18 +158,15 @@ std::string UniversalCipherUI::selectKey() {
         std::cout << RED << TR().t("univ_keys_no_manager") << RESET << std::endl;
         return "";
     }
-
     std::vector<std::string> activeKeys = keyManager_->getActiveKeys();
     if (activeKeys.empty()) {
         std::cout << YELLOW << "\n" << TR().t("univ_keys_none") << RESET << std::endl;
         return "";
     }
-
     std::cout << BLUE << "\n┌─[" << MAGENTA << TR().t("univ_keys_title") << BLUE
               << "]──────────────────────────────────────┐\n";
     std::cout << BLUE << "│" << RESET << "\n";
     std::cout << BLUE << "│ " << GREEN << TR().t("univ_keys_active") << RESET << std::endl;
-
     for (size_t i = 0; i < activeKeys.size(); i++) {
         std::cout << BLUE << "│   [" << GREEN << i + 1 << BLUE << "] " << CYAN << activeKeys[i] << RESET
                   << std::endl;
@@ -179,11 +174,9 @@ std::string UniversalCipherUI::selectKey() {
     std::cout << BLUE << "│   [" << GREEN << "0" << BLUE << "] " << MAGENTA << TR().t("univ_keys_cancel") << RESET
               << std::endl;
     std::cout << BLUE << "└─────────────────────────────────────────────────────────────────────┘" << RESET << "\n";
-
     std::string prompt = std::string(BRIGHT_GREEN) + "\n" +
                          TR().t("univ_keys_prompt", {std::to_string(activeKeys.size())}) + " " + RESET;
     std::string choiceStr = getInput(prompt);
-
     if (choiceStr == "0")
         return "";
     try {
@@ -200,10 +193,8 @@ std::string UniversalCipherUI::selectKey() {
 // ==========================================
 // HELPERS DEL MENÚ (Refactorizados)
 // ==========================================
-
 void UniversalCipherUI::displayStats(const UniversalCipher::Stats& st) {
     if (st.total_files == 0) return;
-
     std::cout << BLUE << "\n┌─[" << MAGENTA << TR().t("univ_stats_title") << BLUE
               << "]─────────────────────────────────────────┐\n";
     {
@@ -236,7 +227,6 @@ void UniversalCipherUI::handleEncryptDecryptChoice(const std::string& choice) {
         waitForEnter();
         return;
     }
-    
     if (keyManager_ && !keyManager_->isKeyActive(keyName) && keyManager_->keyRequiresActivation(keyName)) {
         Botan::secure_vector<uint8_t> activationCode =
             get_secure_bytes(TR().t("univ_activation_prompt"));
@@ -248,12 +238,10 @@ void UniversalCipherUI::handleEncryptDecryptChoice(const std::string& choice) {
             return;
         }
     }
-    
     if (!core_.setCipherKey(keyName)) {
         waitForEnter();
         return;
     }
-    
     std::string path = getInput("\n" + TR().t("univ_path_prompt"));
     bool result;
     if (choice == "1") {
@@ -261,12 +249,10 @@ void UniversalCipherUI::handleEncryptDecryptChoice(const std::string& choice) {
     } else {
         result = core_.decryptPath(path);
     }
-    
     core_.getNameObfuscator()->force_save_counters();
     if (result) {
         std::cout << GREEN << "\n" << TR().t("univ_ok") << RESET << std::endl;
     }
-    
     displayStats(core_.getLastStats());
     waitForEnter();
 }
@@ -278,10 +264,9 @@ void UniversalCipherUI::showMenu() {
     while (true) {
         std::cout << BLUE;
         std::cout << "\n┌─────────────────────────────────────────────────────────────────────┐\n";
-        std::cout << "│" << GREEN << BOLD << "                       " << TR().t("univ_title")
-                  << pad_to("                       " + TR().t("univ_title"), 69) << BLUE << "│\n";
+        std::cout << "│" << GREEN << BOLD << "                        " << TR().t("univ_title")
+                  << pad_to("                        " + TR().t("univ_title"), 69) << BLUE << "│\n";
         std::cout << "├─────────────────────────────────────────────────────────────────────┤\n";
-
         {
             std::string hwInfo = "  AES-256-GCM | " + HardwareDetect::getCPUInfo();
             std::cout << "│" << MAGENTA << hwInfo << pad_to(hwInfo, 69) << BLUE << "│\n";
@@ -295,17 +280,14 @@ void UniversalCipherUI::showMenu() {
         std::cout << "└─────────────────────────────────────────────────────────────────────┘" << RESET << "\n";
         std::cout << BLUE << "\n┌─[" << MAGENTA << TR().t("univ_menu_title") << BLUE
                   << "]───────────────────────────────────────────┐\n";
-
         menu_line("[1]", TR().t("univ_menu_encrypt"));
         menu_line("[2]", TR().t("univ_menu_decrypt"));
         menu_line("[3]", TR().t("univ_menu_config"));
         menu_line("[0]", TR().t("univ_menu_exit"));
-
         std::cout << BLUE << "└─────────────────────────────────────────────────────────────────────┘" << RESET
                   << "\n";
         std::string prompt = std::string(BRIGHT_GREEN) + "\n" + TR().t("univ_menu_prompt") + " " + RESET;
         std::string choice = getInput(prompt);
-
         if (choice == "1" || choice == "2") {
             handleEncryptDecryptChoice(choice);
         } else if (choice == "3") {
@@ -320,11 +302,9 @@ void UniversalCipherUI::showMenu() {
 // ==========================================
 // MENÚ DE CONFIGURACIÓN (Refactorizado)
 // ==========================================
-
 void UniversalCipherUI::displayConfigDetails(const SystemConfig& config) {
     std::cout << BLUE << "├─────────────────────────────────────────────────────────────────────┤\n";
-    std::cout << BLUE << "│ " << MAGENTA << TR().t("univ_config_current") << RESET << std::endl;
-
+    std::cout << BLUE << "│  " << MAGENTA << TR().t("univ_config_current") << RESET << std::endl;
     {
         std::string line = " " + TR().t("univ_config_threads_system") + std::to_string(config.thread_config.total_system_threads);
         std::cout << BLUE << "│ " << RESET << "  " << TR().t("univ_config_threads_system") << GREEN
@@ -374,49 +354,81 @@ void UniversalCipherUI::displayConfigDetails(const SystemConfig& config) {
     std::cout << BLUE << "├─────────────────────────────────────────────────────────────────────┤\n";
 }
 
+// ==========================================
+// HELPERS DE CONFIGURACIÓN
+// (Bajan la complejidad de handleConfigChoice)
+// ==========================================
+
+// Lee un número del usuario y valida que esté en [min_value, max_value].
+// Centraliza el try/catch + validación que antes se repetía en cada opción.
+bool UniversalCipherUI::readBoundedNumber(const std::string& prompt,
+                                          size_t min_value,
+                                          size_t max_value,
+                                          size_t& out) {
+    std::string input = getInput(prompt);
+    try {
+        size_t value = std::stoul(input);
+        if (value >= min_value && value <= max_value) {
+            out = value;
+            return true;
+        }
+    } catch (...) {
+    }
+    return false;
+}
+
+void UniversalCipherUI::configBufferSize(SystemConfig& config) {
+    size_t s = 0;
+    if (readBoundedNumber(TR().t("univ_config_buf_prompt"), 2, 32, s)) {
+        config.max_buffer_size = s * 1024 * 1024;
+        config.optimal_buffer_size = config.max_buffer_size / 2;
+    }
+}
+
+void UniversalCipherUI::configRateLimit(SystemConfig& config) {
+    size_t m = 0;
+    if (readBoundedNumber(TR().t("univ_config_rate_prompt"), 10, 1000, m)) {
+        config.max_bytes_per_second = m * 1024 * 1024;
+    }
+}
+
+void UniversalCipherUI::configParallelFiles(SystemConfig& config) {
+    size_t n = 0;
+    if (readBoundedNumber(TR().t("univ_config_parallel_prompt"), 1, 16, n)) {
+        config.max_parallel_files = n;
+    }
+}
+
+void UniversalCipherUI::configRetries(SystemConfig& config) {
+    size_t n = 0;
+    if (readBoundedNumber(TR().t("univ_config_retries_prompt"), 0, 5, n)) {
+        config.max_retries = n;
+    }
+}
+
+void UniversalCipherUI::configClearCounters(const SystemConfig& config) {
+    std::string confirm = getInput(TR().t("univ_config_clear_prompt") + " ");
+    if (confirm == "s" || confirm == "S") {
+        std::remove(config.counter_file_path.c_str());
+        std::remove(config.name_key_file_path.c_str());
+        std::cout << YELLOW << TR().t("univ_config_cleared") << RESET << std::endl;
+    }
+}
+
+// Dispatcher puro: solo decide a qué helper llamar. Complejidad ~7.
 void UniversalCipherUI::handleConfigChoice(const std::string& choice, SystemConfig& config) {
     if (choice == "1") {
-        std::string size = getInput(TR().t("univ_config_buf_prompt"));
-        try {
-            size_t s = std::stoul(size);
-            if (s >= 2 && s <= 32) {
-                config.max_buffer_size = s * 1024 * 1024;
-                config.optimal_buffer_size = config.max_buffer_size / 2;
-            }
-        } catch (...) {}
+        configBufferSize(config);
     } else if (choice == "2") {
-        std::string mb = getInput(TR().t("univ_config_rate_prompt"));
-        try {
-            size_t m = std::stoul(mb);
-            if (m >= 10 && m <= 1000) {
-                config.max_bytes_per_second = m * 1024 * 1024;
-            }
-        } catch (...) {}
+        configRateLimit(config);
     } else if (choice == "3") {
         config.use_header_mac = !config.use_header_mac;
     } else if (choice == "4") {
-        std::string num = getInput(TR().t("univ_config_parallel_prompt"));
-        try {
-            size_t n = std::stoul(num);
-            if (n >= 1 && n <= 16) {
-                config.max_parallel_files = n;
-            }
-        } catch (...) {}
+        configParallelFiles(config);
     } else if (choice == "5") {
-        std::string num = getInput(TR().t("univ_config_retries_prompt"));
-        try {
-            size_t n = std::stoul(num);
-            if (n <= 5) {
-                config.max_retries = n;
-            }
-        } catch (...) {}
+        configRetries(config);
     } else if (choice == "6") {
-        std::string confirm = getInput(TR().t("univ_config_clear_prompt") + " ");
-        if (confirm == "s" || confirm == "S") {
-            std::remove(config.counter_file_path.c_str());
-            std::remove(config.name_key_file_path.c_str());
-            std::cout << YELLOW << TR().t("univ_config_cleared") << RESET << std::endl;
-        }
+        configClearCounters(config);
     }
 }
 
@@ -425,9 +437,7 @@ void UniversalCipherUI::showConfigMenu() {
         SystemConfig& config = core_.getConfig();
         std::cout << BLUE << "\n┌─[" << MAGENTA << TR().t("univ_config_title") << BLUE
                   << "]──────────────────────────────────────────┐\n";
-
         displayConfigDetails(config);
-
         menu_line("[1]", TR().t("univ_config_buf_max", {std::to_string(config.max_buffer_size / (1024 * 1024))}));
         menu_line("[2]", TR().t("univ_config_rate", {std::to_string(config.max_bytes_per_second / (1024 * 1024))}));
         menu_line("[3]", TR().t("univ_config_hmac_toggle", {config.use_header_mac ? TR().t("univ_config_yes_full") : TR().t("univ_config_no_full")}));
@@ -435,13 +445,10 @@ void UniversalCipherUI::showConfigMenu() {
         menu_line("[5]", TR().t("univ_config_retries_toggle", {std::to_string(config.max_retries)}));
         menu_line("[6]", TR().t("univ_config_clear_counters"));
         menu_line("[0]", TR().t("univ_config_back"));
-
         std::cout << BLUE << "└─────────────────────────────────────────────────────────────────────┘" << RESET
                   << "\n";
-
         std::string prompt = std::string(BRIGHT_GREEN) + "\n" + TR().t("univ_config_prompt") + " " + RESET;
         std::string choice = getInput(prompt);
-
         if (choice == "0") {
             break;
         } else {
