@@ -233,7 +233,6 @@ private:
     std::thread spawn_reader(
         LimQueue<PipeChunk>& read_q, size_t chunk_size, uint64_t total_chunks,
         std::atomic<bool>& err) {
-        
         return std::thread([this, &read_q, chunk_size, total_chunks, &err]() {
             for (uint64_t c = 0; c < total_chunks && !err && !ctx_.stop_requested; c++) {
                 PipeChunk chunk(chunk_size, ctx_.cfg.use_direct_io);
@@ -261,8 +260,7 @@ private:
         LimQueue<PipeChunk>& read_q,
         LimQueue<PipeChunk>& write_q, size_t chunk_size,
         std::atomic<bool>& err) {
-        
-        int ncpu = ctx_.cfg.num_threads > 0 ? ctx_.cfg.num_threads : 4;
+    int ncpu = ctx_.cfg.num_threads > 0 ? ctx_.cfg.num_threads : 4;
         std::vector<std::thread> workers;
         workers.reserve(ncpu);
 
@@ -292,7 +290,6 @@ private:
         std::atomic<bool>& err) {
         
         const size_t kMaxReorder = static_cast<size_t>(ctx_.cfg.num_threads) * 4 + 64;
-        
         return std::thread([this, &write_q, chunk_size, total_chunks, &done, &bytes_done, &err, kMaxReorder]() {
             PipeChunk chunk(chunk_size, ctx_.cfg.use_direct_io);
             uint64_t expected = 0;
@@ -389,7 +386,6 @@ bool HeaderProcessEncrypt(
     log(LogLevel::Info,
          LogEvent::SaltGenerating, "");
     auto kdf_salt = KeyDeriv::generateSalt(KDF_SALT_SIZE);
-    
     if (kdf_salt.empty()) {
         log(LogLevel::Error, LogEvent::SaltError, "");
         return false;
@@ -487,7 +483,6 @@ bool HeaderProcessDecrypt(
     uint64_t& data_start_sector,
     FSInfo& fs_info,
     std::function<void(LogLevel, LogEvent, const std::string&)> log) {
-
     EncUnitHdr hdr;
     log(LogLevel::Info,
          LogEvent::HeaderVerified, "reading");
@@ -526,6 +521,7 @@ bool HeaderProcessDecrypt(
 
         log(LogLevel::Info,
              LogEvent::KmacCalculating, "verificando");
+
     try { KMACProc Kmac(master_key);
         if (!Kmac.verify(reinterpret_cast<uint8_t*>(&hdr), offsetof(EncUnitHdr, Kmac), hdr.Kmac, KMAC_SIZE)) {
             log(LogLevel::Error, LogEvent::KmacFailed, "");
