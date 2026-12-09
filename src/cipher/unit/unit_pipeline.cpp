@@ -235,7 +235,6 @@ private:
     std::thread spawn_reader(
         LimQueue<PipeChunk>& read_q, size_t chunk_size, uint64_t total_chunks,
         std::atomic<bool>& err) {
-        
         return std::thread([this, &read_q, chunk_size, total_chunks, &err]() {
             for (uint64_t c = 0; c < total_chunks && !err && !ctx_.stop_requested; c++) {
                 PipeChunk chunk(chunk_size, ctx_.cfg.use_direct_io);
@@ -263,7 +262,6 @@ private:
         LimQueue<PipeChunk>& read_q,
         LimQueue<PipeChunk>& write_q, size_t chunk_size,
         std::atomic<bool>& err) {
-        
         int ncpu = ctx_.cfg.num_threads > 0 ? ctx_.cfg.num_threads : 4;
         std::vector<std::thread> workers;
         workers.reserve(ncpu);
@@ -344,7 +342,6 @@ private:
         std::atomic<uint64_t>& done, std::atomic<uint64_t>& bytes_done, std::atomic<bool>& err) {
         
         const size_t kMaxReorder = static_cast<size_t>(ctx_.cfg.num_threads) * 4 + 64;
-        
         return std::thread([this, &write_q, chunk_size, total_chunks, &done, &bytes_done, &err, kMaxReorder]() {
             PipeChunk chunk(chunk_size, ctx_.cfg.use_direct_io);
             uint64_t expected = 0;
@@ -404,14 +401,13 @@ bool HeaderProcessEncrypt(
 
     log(LogLevel::Info, LogEvent::SaltGenerating, "");
     auto kdf_salt = KeyDeriv::generateSalt(KDF_SALT_SIZE);
-    
     if (kdf_salt.empty()) {
         log(LogLevel::Error, LogEvent::SaltError, "");
         return false;
     }
         log(LogLevel::Success, 
             LogEvent::SaltGenerated, "");
-            
+
         log(LogLevel::Info,
             LogEvent::KeyDeriving, "");
 
@@ -492,13 +488,17 @@ bool HeaderProcessDecrypt(
     std::function<void(LogLevel, LogEvent, const std::string&)> log) {
 
     EncUnitHdr hdr;
-    log(LogLevel::Info, LogEvent::HeaderVerified, "reading");
+    log(LogLevel::Info,
+        LogEvent::HeaderVerified, "reading");
 
     bool valid_header = read_enc_header(fd, hdr);
 
     if (!valid_header) {
-        log(LogLevel::Warning, LogEvent::HeaderReadFailed, "");
-        log(LogLevel::Info, LogEvent::HeaderBackupAttempting, "");
+        log(LogLevel::Warning,
+            LogEvent::HeaderReadFailed, "");
+
+        log(LogLevel::Info,
+            LogEvent::HeaderBackupAttempting, "");
 
         if (backup_mgr.loadHeader(unit.device_path, hdr, master_key)) {
             log(LogLevel::Success, LogEvent::BackupLoaded, "");
@@ -517,9 +517,12 @@ bool HeaderProcessDecrypt(
         log(LogLevel::Error, LogEvent::KeyDeriveError, "");
         return false;
     }
-    log(LogLevel::Success, LogEvent::KeyDerived, "");
+    log(LogLevel::Success, 
+        LogEvent::KeyDerived, "");
 
-    log(LogLevel::Info, LogEvent::KmacCalculating, "verificando");
+    log(LogLevel::Info, 
+        LogEvent::KmacCalculating, "verificando");
+        
     try {
         KMACProc Kmac(master_key);
         if (!Kmac.verify(reinterpret_cast<uint8_t*>(&hdr), offsetof(EncUnitHdr, Kmac), hdr.Kmac, KMAC_SIZE)) {
@@ -530,12 +533,15 @@ bool HeaderProcessDecrypt(
         log(LogLevel::Error, LogEvent::KmacError, e.what());
         return false;
     }
-    log(LogLevel::Success, LogEvent::KmacVerified, "");
+    log(LogLevel::Success, 
+        LogEvent::KmacVerified, "");
 
     if (!safe_pwrite(fd, hdr.orig_sector0, sizeof(hdr.orig_sector0), 0)) {
-        log(LogLevel::Warning, LogEvent::Sector0RestoreFailed, "");
+        log(LogLevel::Warning,
+            LogEvent::Sector0RestoreFailed, "");
     } else {
-        log(LogLevel::Info, LogEvent::Sector0Restored, "");
+        log(LogLevel::Info,
+            LogEvent::Sector0Restored, "");
     }
 
     fs_info = hdr.fs_info;
