@@ -340,7 +340,6 @@ private:
     std::thread spawn_writer(
         LimQueue<PipeChunk>& write_q, size_t chunk_size, uint64_t total_chunks,
         std::atomic<uint64_t>& done, std::atomic<uint64_t>& bytes_done, std::atomic<bool>& err) {
-        
         const size_t kMaxReorder = static_cast<size_t>(ctx_.cfg.num_threads) * 4 + 64;
         return std::thread([this, &write_q, chunk_size, total_chunks, &done, &bytes_done, &err, kMaxReorder]() {
             PipeChunk chunk(chunk_size, ctx_.cfg.use_direct_io);
@@ -398,9 +397,10 @@ bool HeaderProcessEncrypt(
     Botan::secure_vector<uint8_t>& xts_key,
     FSInfo& fs_info,
     std::function<void(LogLevel, LogEvent, const std::string&)> log) {
-
-    log(LogLevel::Info, LogEvent::SaltGenerating, "");
+    log(LogLevel::Info,
+         LogEvent::SaltGenerating, "");
     auto kdf_salt = KeyDeriv::generateSalt(KDF_SALT_SIZE);
+
     if (kdf_salt.empty()) {
         log(LogLevel::Error, LogEvent::SaltError, "");
         return false;
@@ -411,13 +411,15 @@ bool HeaderProcessEncrypt(
         log(LogLevel::Info,
             LogEvent::KeyDeriving, "");
 
-    xts_key = KeyDeriv::deriveSubKey(master_key, kdf_salt, 64);
+        xts_key = KeyDeriv::deriveSubKey(master_key, kdf_salt, 64);
 
     if (xts_key.empty()) {
-        log(LogLevel::Error, LogEvent::KeyDeriveError, "");
+        log(LogLevel::Error,
+             LogEvent::KeyDeriveError, "");
         return false;
     }
-    log(LogLevel::Success, LogEvent::KeyDerived, "");
+        log(LogLevel::Success,
+             LogEvent::KeyDerived, "");
 
     EncUnitHdr hdr{};
     memcpy(hdr.kdf_salt, kdf_salt.data(), KDF_SALT_SIZE);
@@ -481,12 +483,14 @@ bool HeaderProcessDecrypt(
     int fd,
     const StorUnit& unit,
     const Botan::secure_vector<uint8_t>& master_key,
+
     HdrBackup& backup_mgr,
     Botan::secure_vector<uint8_t>& xts_key,
+
     uint64_t& data_start_sector,
+    
     FSInfo& fs_info,
     std::function<void(LogLevel, LogEvent, const std::string&)> log) {
-
     EncUnitHdr hdr;
     log(LogLevel::Info,
         LogEvent::HeaderVerified, "reading");
@@ -522,7 +526,7 @@ bool HeaderProcessDecrypt(
 
     log(LogLevel::Info, 
         LogEvent::KmacCalculating, "verificando");
-        
+
     try {
         KMACProc Kmac(master_key);
         if (!Kmac.verify(reinterpret_cast<uint8_t*>(&hdr), offsetof(EncUnitHdr, Kmac), hdr.Kmac, KMAC_SIZE)) {
