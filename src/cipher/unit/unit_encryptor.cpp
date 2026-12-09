@@ -195,7 +195,6 @@ void UnitEncryptor::cleanup_device_after_process(
     int fd, 
     bool encrypt,
      bool pipeline_ok, const StorUnit& unit) {
-    
     if (encrypt && pipeline_ok) {
         uint8_t zeros[512] = {0};
         if (safe_pwrite(fd, zeros, sizeof(zeros), 0) && fsync(fd) == 0) {
