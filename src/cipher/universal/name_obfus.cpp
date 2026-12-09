@@ -32,7 +32,6 @@ bool NameKeyMgr::write_full(int fd, const void* data, size_t size) {
 
         ptr += written;
         remaining -= written;
-
     }
     return true;
 }
@@ -47,7 +46,6 @@ bool NameKeyMgr::read_full(int fd, void* data, size_t size) {
 
         ptr += read_bytes;
         remaining -= read_bytes;
-
     }
     return true;
 }
@@ -192,9 +190,12 @@ bool PersistCounter::write_full(int fd, const void* data, size_t size) {
 bool PersistCounter::read_full(int fd, void* data, size_t size) {
     uint8_t* ptr = static_cast<uint8_t*>(data);
     size_t remaining = size;
+
     while (remaining > 0) {
         ssize_t read_bytes = read(fd, ptr, remaining);
+
         if (read_bytes <= 0) return false;
+
         ptr += read_bytes;
         remaining -= read_bytes;
     }
@@ -208,10 +209,8 @@ void PersistCounter::load_from_file() {
     try {
         struct stat st;
         if (fstat(file.get(), &st) != 0 || st.st_size == 0) return;
-        
         std::vector<uint8_t> buffer(st.st_size);
         if (!read_full(file.get(), buffer.data(), buffer.size())) return;
-
         size_t pos = 0;
         if (buffer.size() < sizeof(uint32_t)) return;
 
