@@ -6,7 +6,6 @@
 #include "unit_encryptor_ui.h"
 #include "../translator.h"
 #include "../../cipher/universal_cipher.h"
-
 #include <iostream>
 #include <iomanip>
 #include <sstream>
@@ -20,22 +19,22 @@
 
 #ifndef UI_CIPHER_COLORS_DEFINED
 #define UI_CIPHER_COLORS_DEFINED
-#define RESET  "\033[0m"
-#define RED  "\033[31m"
-#define GREEN  "\033[32m"
+#define RESET   "\033[0m"
+#define RED     "\033[31m"
+#define GREEN   "\033[32m"
 #define YELLOW  "\033[33m"
-#define BLUE  "\033[34m"
-#define MAGENTA  "\033[35m"
-#define CYAN  "\033[36m"
-#define WHITE  "\033[37m"
-#define BOLD  "\033[1m"
-#define BRIGHT_RED  "\033[91m"
-#define BRIGHT_GREEN  "\033[92m"
+#define BLUE    "\033[34m"
+#define MAGENTA "\033[35m"
+#define CYAN    "\033[36m"
+#define WHITE   "\033[37m"
+#define BOLD    "\033[1m"
+#define BRIGHT_RED     "\033[91m"
+#define BRIGHT_GREEN   "\033[92m"
 #define BRIGHT_YELLOW  "\033[93m"
-#define BRIGHT_BLUE  "\033[94m"
-#define BRIGHT_MAGENTA  "\033[95m"
-#define BRIGHT_CYAN  "\033[96m"
-#define BRIGHT_WHITE  "\033[97m"
+#define BRIGHT_BLUE    "\033[94m"
+#define BRIGHT_MAGENTA "\033[95m"
+#define BRIGHT_CYAN    "\033[96m"
+#define BRIGHT_WHITE   "\033[97m"
 #endif
 
 class UniversalCipherUI {
@@ -64,10 +63,17 @@ private:
     void displayConfigDetails(const SystemConfig& config);
     void handleConfigChoice(const std::string& choice, SystemConfig& config);
 
+    // Helpers para bajar la complejidad de handleConfigChoice
+    bool readBoundedNumber(const std::string& prompt, size_t min_value, size_t max_value, size_t& out);
+    void configBufferSize(SystemConfig& config);
+    void configRateLimit(SystemConfig& config);
+    void configParallelFiles(SystemConfig& config);
+    void configRetries(SystemConfig& config);
+    void configClearCounters(const SystemConfig& config);
+
 public:
     UniversalCipherUI(UniversalCipher& core, KeyManager* km);
     ~UniversalCipherUI();
-
     std::string selectKey();
     void showMenu();
     void showConfigMenu();
