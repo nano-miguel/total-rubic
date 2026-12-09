@@ -139,7 +139,8 @@ void UnitEncryptorUI::renderConfigDetails(UnitSettings& settings, CustCfg& custo
                   << fixed.crypto_threads << RESET << pad_to(line, 68) << BLUE << "│\n";
     }
     {
-        std::string line = " " << TR().t("unit_config_reserved_os") << std::to_string(fixed.reserved_os);
+        // FIX: Cambiado << por + para unir strings correctamente
+        std::string line = " " + TR().t("unit_config_reserved_os") + std::to_string(fixed.reserved_os);
         std::cout << BLUE << "│ " << RESET << "  " << TR().t("unit_config_reserved_os") << GREEN
                   << fixed.reserved_os << RESET << pad_to(line, 68) << BLUE << "│\n";
     }
@@ -269,7 +270,7 @@ void UnitEncryptorUI::printStats(const UnitEncryptor::Stats& stats) {
     std::cout << BLUE << "└─────────────────────────────────────────────────────────┘" << RESET << std::endl;
 }
 
-bool UnitEncryptorUI::checkPreconditions(StorUnit& unit, bool encrypt) { // <-- FIRMA CORREGIDA (sin const)
+bool UnitEncryptorUI::checkPreconditions(StorUnit& unit, bool encrypt) {
     if (encrypt && unit.is_encrypted) { 
         std::cout << YELLOW << TR().t("unit_units_encrypted") << RESET << std::endl; 
         return false; 
