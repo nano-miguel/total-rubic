@@ -2,7 +2,7 @@
 #include "unit_encryptor_ui.h"
 #include "unit_events.h"
 #include "../translator.h"
-#include "../util/progress_bar.h" // <--- RUTA AÑADIDA AQUÍ
+#include "../util/progress_bar.h"
 #include <iostream>
 #include <iomanip>
 #include <sstream>
@@ -139,7 +139,7 @@ void UnitEncryptorUI::renderConfigDetails(UnitSettings& settings, CustCfg& custo
                   << fixed.crypto_threads << RESET << pad_to(line, 68) << BLUE << "│\n";
     }
     {
-        std::string line = " " + TR().t("unit_config_reserved_os") + std::to_string(fixed.reserved_os);
+        std::string line = " " << TR().t("unit_config_reserved_os") << std::to_string(fixed.reserved_os);
         std::cout << BLUE << "│ " << RESET << "  " << TR().t("unit_config_reserved_os") << GREEN
                   << fixed.reserved_os << RESET << pad_to(line, 68) << BLUE << "│\n";
     }
@@ -269,19 +269,53 @@ void UnitEncryptorUI::printStats(const UnitEncryptor::Stats& stats) {
     std::cout << BLUE << "└─────────────────────────────────────────────────────────┘" << RESET << std::endl;
 }
 
-bool UnitEncryptorUI::processUnit(StorUnit& unit, bool encrypt) {
-    if (encrypt && unit.is_encrypted) { std::cout << YELLOW << TR().t("unit_units_encrypted") << RESET << std::endl; return false; }
-    if (!encrypt && !unit.is_encrypted) { std::cout << YELLOW << TR().t("unit_units_normal") << RESET << std::endl; return false; }
-    if (unit.is_system_disk) { std::cout << BRIGHT_RED << "\n" << TR().t("unit_detail_system") << RESET << std::endl; return false; }
+bool UnitEncryptorUI::checkPreconditions(StorUnit& unit, bool encrypt) { // <-- FIRMA CORREGIDA (sin const)
+    if (encrypt && unit.is_encrypted) { 
+        std::cout << YELLOW << TR().t("unit_units_encrypted") << RESET << std::endl; 
+        return false; 
+    }
+    if (!encrypt && !unit.is_encrypted) { 
+        std::cout << YELLOW << TR().t("unit_units_normal") << RESET << std::endl; 
+        return false; 
+    }
+    if (unit.is_system_disk) { 
+        std::cout << BRIGHT_RED << "\n" << TR().t("unit_detail_system") << RESET << std::endl; 
+        return false; 
+    }
     
     if (unit.is_mounted) {
         std::cout << YELLOW << TR().t("log_unit_mounted", {unit.mount_point}) << RESET << std::endl;
         std::cout << TR().t("unit_process_unmount_prompt") << " (S/n): ";
         std::string resp = getInput("");
         if (resp.empty() || resp == "S" || resp == "s") {
-            if (!core_.unmountDevice(unit)) { std::cout << RED << TR().t("log_unit_unmount_failed") << RESET << std::endl; return false; }
+            if (!core_.unmountDevice(unit)) { 
+                std::cout << RED << TR().t("log_unit_unmount_failed") << RESET << std::endl; 
+                return false; 
+            }
         } else return false;
     }
+    return true;
+}
+
+void UnitEncryptorUI::handleSuccess(StorUnit& unit, bool encrypt, bool delegating) {
+    if (!delegating) printStats(core_.getLastStats());
+    unit.is_encrypted = encrypt;
+    unit.has_header_backup = encrypt;
+    
+    if (!encrypt && !delegating) {
+        std::cout << "\n" << TR().t("unit_process_mount_after") << " (s/N): ";
+        std::string resp;
+        std::getline(std::cin, resp);
+        if (resp == "s" || resp == "S") {
+            std::string mp = "/mnt/usb_" + std::to_string(time(nullptr));
+            core_.mountDevice(unit, mp);
+        }
+    }
+    core_.refresh();
+}
+
+bool UnitEncryptorUI::processUnit(StorUnit& unit, bool encrypt) {
+    if (!checkPreconditions(unit, encrypt)) return false;
 
     Botan::secure_vector<uint8_t> master_key = getMasterKey();
     if (master_key.empty() || master_key.size() != 32) {
@@ -302,7 +336,6 @@ bool UnitEncryptorUI::processUnit(StorUnit& unit, bool encrypt) {
                   << "  " << TR().t("unit_process_root_hint2") << "\n" << RESET << "\n";
     }
 
-    // USO DE LA CLASE EXTERNA PROGRESSBAR
     ProgressBar progress_bar(50, "", "");
     progress_bar.setTotal(unit.total_size);
 
@@ -317,21 +350,7 @@ bool UnitEncryptorUI::processUnit(StorUnit& unit, bool encrypt) {
         progress_bar.finish();
     }
 
-    if (ok) {
-        if (!delegating) printStats(core_.getLastStats());
-        unit.is_encrypted = encrypt;
-        unit.has_header_backup = encrypt;
-        if (!encrypt && !delegating) {
-            std::cout << "\n" << TR().t("unit_process_mount_after") << " (s/N): ";
-            std::string resp;
-            std::getline(std::cin, resp);
-            if (resp == "s" || resp == "S") {
-                std::string mp = "/mnt/usb_" + std::to_string(time(nullptr));
-                core_.mountDevice(unit, mp);
-            }
-        }
-        core_.refresh();
-    }
+    if (ok) handleSuccess(unit, encrypt, delegating);
     return ok;
 }
 
@@ -503,31 +522,33 @@ void UnitEncryptorUI::unitMenu(StorUnit& u) {
     }
 }
 
+void UnitEncryptorUI::printSingleUnit(const StorUnit& u, size_t i) {
+    std::string icon = u.is_system_disk ? "S" : (u.is_encrypted ? "E" : "N");
+    if (u.has_header_backup && u.is_encrypted) icon += "B";
+    std::cout << "  [" << GREEN << i + 1 << RESET << "] " << icon << " ";
+    std::cout << (u.is_encrypted ? BRIGHT_RED : GREEN) << std::setw(7)
+              << (u.is_system_disk ? TR().t("unit_units_system") : (u.is_encrypted ? TR().t("unit_units_encrypted") : TR().t("unit_units_normal")))
+              << RESET;
+    std::cout << " " << CYAN << u.device_path << RESET;
+    if (!u.label.empty()) std::cout << " (" << u.label << ")";
+    std::cout << " - " << u.getSizeStr();
+    std::cout << " " << getDevTypeColor(u.device_type) << "[" << u.getDevTypeStr() << "]" << RESET;
+    if (u.is_mounted) std::cout << " " << TR().t("unit_units_mounted_flag");
+    if (u.has_header_backup) std::cout << " " << TR().t("unit_units_backup_flag");
+    std::string safe_fs = u.getSafeFSType();
+    if (u.is_encrypted && !safe_fs.empty()) std::cout << " → " << GREEN << safe_fs << RESET;
+    else if (!u.is_encrypted && !u.filesystem.empty()) std::cout << " → " << GREEN << u.filesystem << RESET;
+    std::cout << std::endl;
+}
+
 void UnitEncryptorUI::printUnitList(const std::vector<StorUnit>& units) {
     if (units.empty()) {
         std::cout << YELLOW << "\n" << TR().t("unit_units_none") << RESET << std::endl;
         return;
     }
-    
     std::cout << GREEN << "\n" << TR().t("unit_units_title") << RESET << std::endl;
     for (size_t i = 0; i < units.size(); i++) {
-        auto& u = units[i];
-        std::string icon = u.is_system_disk ? "S" : (u.is_encrypted ? "E" : "N");
-        if (u.has_header_backup && u.is_encrypted) icon += "B";
-        std::cout << "  [" << GREEN << i + 1 << RESET << "] " << icon << " ";
-        std::cout << (u.is_encrypted ? BRIGHT_RED : GREEN) << std::setw(7)
-                  << (u.is_system_disk ? TR().t("unit_units_system") : (u.is_encrypted ? TR().t("unit_units_encrypted") : TR().t("unit_units_normal")))
-                  << RESET;
-        std::cout << " " << CYAN << u.device_path << RESET;
-        if (!u.label.empty()) std::cout << " (" << u.label << ")";
-        std::cout << " - " << u.getSizeStr();
-        std::cout << " " << getDevTypeColor(u.device_type) << "[" << u.getDevTypeStr() << "]" << RESET;
-        if (u.is_mounted) std::cout << " " << TR().t("unit_units_mounted_flag");
-        if (u.has_header_backup) std::cout << " " << TR().t("unit_units_backup_flag");
-        std::string safe_fs = u.getSafeFSType();
-        if (u.is_encrypted && !safe_fs.empty()) std::cout << " → " << GREEN << safe_fs << RESET;
-        else if (!u.is_encrypted && !u.filesystem.empty()) std::cout << " → " << GREEN << u.filesystem << RESET;
-        std::cout << std::endl;
+        printSingleUnit(units[i], i);
     }
 }
 
