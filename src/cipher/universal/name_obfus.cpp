@@ -25,11 +25,14 @@ Botan::secure_vector<uint8_t> NameKeyMgr::derive_name_key(
 bool NameKeyMgr::write_full(int fd, const void* data, size_t size) {
     const uint8_t* ptr = static_cast<const uint8_t*>(data);
     size_t remaining = size;
+
     while (remaining > 0) {
         ssize_t written = write(fd, ptr, remaining);
         if (written <= 0) return false;
+
         ptr += written;
         remaining -= written;
+
     }
     return true;
 }
@@ -37,11 +40,14 @@ bool NameKeyMgr::write_full(int fd, const void* data, size_t size) {
 bool NameKeyMgr::read_full(int fd, void* data, size_t size) {
     uint8_t* ptr = static_cast<uint8_t*>(data);
     size_t remaining = size;
+
     while (remaining > 0) {
         ssize_t read_bytes = read(fd, ptr, remaining);
         if (read_bytes <= 0) return false;
+
         ptr += read_bytes;
         remaining -= read_bytes;
+
     }
     return true;
 }
@@ -56,16 +62,16 @@ bool NameKeyMgr::save_master_key() {
     
     Botan::secure_vector<uint8_t> storage_key(32);
     std::string machine_id = "RUBIC_CIPHER_SECURE_V2_" + std::to_string(getuid());
-    pbkdf2->hash(storage_key, machine_id, salt);
+        pbkdf2->hash(storage_key, machine_id, salt);
     
     auto cipher = Botan::Cipher_Mode::create_or_throw("AES-256/CBC/PKCS7", Botan::Cipher_Dir::Encryption);
-    cipher->set_key(storage_key);
+        cipher->set_key(storage_key);
     
     Botan::secure_vector<uint8_t> iv = SecureRandom::secure_random(16);
-    cipher->start(iv);
+        cipher->start(iv);
     
     Botan::secure_vector<uint8_t> encrypted = master_key;
-    cipher->finish(encrypted);
+        cipher->finish(encrypted);
 
     if (!write_full(file.get(), salt.data(), 16) ||
         !write_full(file.get(), iv.data(), 16) ||
@@ -74,9 +80,9 @@ bool NameKeyMgr::save_master_key() {
     }
 
     auto hash = Botan::HashFunction::create_or_throw("SHA-256");
-    hash->update(salt);
-    hash->update(iv);
-    hash->update(encrypted);
+        hash->update(salt);
+        hash->update(iv);
+        hash->update(encrypted);
     
     auto checksum = hash->final();
     if (!write_full(file.get(), checksum.data(), checksum.size())) {
@@ -101,28 +107,29 @@ bool NameKeyMgr::load_master_key() {
     if (!read_full(file.get(), buffer.data(), buffer.size())) return false;
 
     size_t pos = 0;
-    
+
     Botan::secure_vector<uint8_t> salt(16);
     std::memcpy(salt.data(), buffer.data() + pos, 16);
-    pos += 16;
+        pos += 16;
 
     Botan::secure_vector<uint8_t> iv(16);
     std::memcpy(iv.data(), buffer.data() + pos, 16);
-    pos += 16;
+        pos += 16;
 
     size_t encrypted_size = st.st_size - pos - 32;
+
     Botan::secure_vector<uint8_t> encrypted(encrypted_size);
     std::memcpy(encrypted.data(), buffer.data() + pos, encrypted_size);
-    pos += encrypted_size;
+        pos += encrypted_size;
 
     Botan::secure_vector<uint8_t> stored_checksum(32);
     std::memcpy(stored_checksum.data(), buffer.data() + pos, 32);
 
     auto hash = Botan::HashFunction::create_or_throw("SHA-256");
-    hash->update(salt);
-    hash->update(iv);
-    hash->update(encrypted);
-    auto calculated_checksum = hash->final();
+        hash->update(salt);
+        hash->update(iv);
+        hash->update(encrypted);
+        auto calculated_checksum = hash->final();
 
     if (calculated_checksum.size() != stored_checksum.size() ||
         !ConstantTime::compare(calculated_checksum.data(), stored_checksum.data(), 32)) {
@@ -137,8 +144,8 @@ bool NameKeyMgr::load_master_key() {
     pbkdf2->hash(storage_key, machine_id, salt);
 
     auto cipher = Botan::Cipher_Mode::create_or_throw("AES-256/CBC/PKCS7", Botan::Cipher_Dir::Decryption);
-    cipher->set_key(storage_key);
-    cipher->start(iv);
+        cipher->set_key(storage_key);
+        cipher->start(iv);
 
     try {
         cipher->finish(encrypted);
@@ -212,9 +219,8 @@ void PersistCounter::load_from_file() {
         std::memcpy(&count, buffer.data() + pos, sizeof(count));
         pos += sizeof(count);
 
-        for (uint32_t i = 0; i < count && pos < buffer.size(); i++) {
-            if (pos + sizeof(uint16_t) > buffer.size()) break;
-
+    for (uint32_t i = 0; i < count && pos < buffer.size(); i++) {
+        if (pos + sizeof(uint16_t) > buffer.size()) break;
             uint16_t name_len;
             std::memcpy(&name_len, buffer.data() + pos, sizeof(name_len));
             pos += sizeof(name_len);
@@ -255,15 +261,15 @@ bool PersistCounter::save_to_file_internal() {
             if (write_ok) {
                 for (const auto& [name, counter] : counters) {
                     uint16_t name_len = static_cast<uint16_t>(name.size());
-                    if (!write_full(file.get(), &name_len, sizeof(name_len)) ||
-                        !write_full(file.get(), name.c_str(), name_len) ||
-                        !write_full(file.get(), &counter, sizeof(counter))) {
-                        write_ok = false;
-                        break;
+
+                if (!write_full(file.get(), &name_len, sizeof(name_len)) ||
+                    !write_full(file.get(), name.c_str(), name_len) ||
+                    !write_full(file.get(), &counter, sizeof(counter))) {
+                    write_ok = false;
+                    break;
                     }
                 }
             }
-
             lock.unlock();
             
             if (write_ok) {
@@ -276,7 +282,6 @@ bool PersistCounter::save_to_file_internal() {
             }
         }
     } catch (...) {
-        // Atrapamos cualquier excepción de asignación de memoria o sistema
     }
 
     is_saving = false;
@@ -446,7 +451,6 @@ std::string NameObfus::obfuscate_name(const std::string& original_name) {
             name_cache[idx]->hits = 1;
         }
         return result;
-
     } catch (const std::exception&) {
         return "file_" + std::to_string(SecureRandom::random_uint64()) + ".enc";
     }
@@ -454,7 +458,6 @@ std::string NameObfus::obfuscate_name(const std::string& original_name) {
 
 std::string NameObfus::deobfuscate_name(const std::string& obfuscated_name) {
     if (obfuscated_name.empty()) return obfuscated_name;
-
     {
         std::shared_lock<std::shared_mutex> lock(cache_mutex);
         for (const auto& entry : name_cache) {
@@ -480,11 +483,11 @@ std::string NameObfus::deobfuscate_name(const std::string& obfuscated_name) {
         if (enc_name.nonce.size() != 16) return "restored_" + obfuscated_name;
 
         auto cipher = Botan::StreamCipher::create_or_throw("CTR(AES-256)");
-        cipher->set_key(name_key);
-        cipher->set_iv(enc_name.nonce);
-
+            cipher->set_key(name_key);
+            cipher->set_iv(enc_name.nonce);
+            
         Botan::secure_vector<uint8_t> encrypted_bytes(enc_name.ciphertext.begin(), enc_name.ciphertext.end());
-        cipher->cipher(encrypted_bytes.data(), encrypted_bytes.data(), encrypted_bytes.size());
+            cipher->cipher(encrypted_bytes.data(), encrypted_bytes.data(), encrypted_bytes.size());
 
         std::string original_name(encrypted_bytes.begin(), encrypted_bytes.end());
 
@@ -497,7 +500,6 @@ std::string NameObfus::deobfuscate_name(const std::string& obfuscated_name) {
             name_cache[idx]->hits = 1;
         }
         return original_name;
-
     } catch (const std::exception&) {
         return "restored_" + obfuscated_name;
     }
