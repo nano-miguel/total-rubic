@@ -10,8 +10,10 @@
 #include <chrono>
 #include <sys/mman.h>
 
-
+// ============================================
 // AlignBuf: alineado + wipe
+// El mlock se elimina aquí porque memguard.h ya hace un mlockall(MCL_FUTURE)
+// ============================================
 AlignBuf::AlignBuf(size_t size) : data_ptr(nullptr), size_bytes(size) {
     if (posix_memalign(&data_ptr, ALIGNMENT, size) != 0)
         throw std::bad_alloc();
@@ -233,6 +235,7 @@ private:
     std::thread spawn_reader(
         LimQueue<PipeChunk>& read_q, size_t chunk_size, uint64_t total_chunks,
         std::atomic<bool>& err) {
+        
         return std::thread([this, &read_q, chunk_size, total_chunks, &err]() {
             for (uint64_t c = 0; c < total_chunks && !err && !ctx_.stop_requested; c++) {
                 PipeChunk chunk(chunk_size, ctx_.cfg.use_direct_io);
@@ -260,7 +263,8 @@ private:
         LimQueue<PipeChunk>& read_q,
         LimQueue<PipeChunk>& write_q, size_t chunk_size,
         std::atomic<bool>& err) {
-    int ncpu = ctx_.cfg.num_threads > 0 ? ctx_.cfg.num_threads : 4;
+        
+        int ncpu = ctx_.cfg.num_threads > 0 ? ctx_.cfg.num_threads : 4;
         std::vector<std::thread> workers;
         workers.reserve(ncpu);
 
@@ -283,12 +287,64 @@ private:
         return workers;
     }
 
+    // Helper 1: Escribe un chunk y maneja el fsync
+    bool write_single_chunk(PipeChunk& chunk, bool do_fsync, std::atomic<uint64_t>& done, std::atomic<uint64_t>& bytes_done, std::atomic<bool>& err) {
+        if (!safe_pwrite(ctx_.fd, chunk.data->data(), chunk.size, chunk.offset)) {
+            ctx_.log(LogLevel::Error, LogEvent::ChunkWriteError, std::to_string(chunk.index));
+            err = true;
+            return false;
+        }
+        done++;
+        bytes_done += chunk.size;
+        ctx_.speed_meter.addBytes(chunk.size);
+        ctx_.progress(bytes_done.load(), ctx_.total_size, ctx_.speed_meter.getCurrentSpeed());
+
+        if (do_fsync) {
+            int flush = (ctx_.device_type == DevType::HDD || ctx_.device_type == DevType::USB2) ? 2 : 1;
+            if (chunk.index % flush == 0) {
+                if (fsync(ctx_.fd) != 0) {
+                    ctx_.log(LogLevel::Error, LogEvent::ProcessingFsyncFailed, "");
+                    err = true;
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    // Helper 2: Procesa los chunks que llegaron fuera de orden
+    void flush_reorder_buffer(std::vector<PipeChunk>& reorder, uint64_t& expected, std::atomic<uint64_t>& done, std::atomic<uint64_t>& bytes_done, std::atomic<bool>& err) {
+        bool processed_any = true;
+        while (processed_any && !err && !ctx_.stop_requested) {
+            processed_any = false;
+            for (auto it = reorder.begin(); it != reorder.end(); ) {
+                if (it->index == expected) {
+                    if (!safe_pwrite(ctx_.fd, it->data->data(), it->size, it->offset)) {
+                        ctx_.log(LogLevel::Error, LogEvent::ChunkWriteError, std::to_string(it->index));
+                        err = true;
+                        return;
+                    }
+                    done++;
+                    bytes_done += it->size;
+                    ctx_.speed_meter.addBytes(it->size);
+                    ctx_.progress(bytes_done.load(), ctx_.total_size, ctx_.speed_meter.getCurrentSpeed());
+                    
+                    expected++;
+                    it = reorder.erase(it);
+                    processed_any = true;
+                } else {
+                    ++it;
+                }
+            }
+        }
+    }
+
     std::thread spawn_writer(
         LimQueue<PipeChunk>& write_q, size_t chunk_size, uint64_t total_chunks,
-        std::atomic<uint64_t>& done,
-        std::atomic<uint64_t>& bytes_done,
-        std::atomic<bool>& err) {
+        std::atomic<uint64_t>& done, std::atomic<uint64_t>& bytes_done, std::atomic<bool>& err) {
+        
         const size_t kMaxReorder = static_cast<size_t>(ctx_.cfg.num_threads) * 4 + 64;
+        
         return std::thread([this, &write_q, chunk_size, total_chunks, &done, &bytes_done, &err, kMaxReorder]() {
             PipeChunk chunk(chunk_size, ctx_.cfg.use_direct_io);
             uint64_t expected = 0;
@@ -309,51 +365,12 @@ private:
                 
                 if (chunk.index < expected) continue;
 
-                if (!safe_pwrite(ctx_.fd, chunk.data->data(), chunk.size, chunk.offset)) {
-                    ctx_.log(LogLevel::Error, LogEvent::ChunkWriteError, std::to_string(chunk.index));
-                    err = true;
+                if (!write_single_chunk(chunk, true, done, bytes_done, err)) {
                     break;
                 }
-                
-                done++;
-                bytes_done += chunk.size;
-                ctx_.speed_meter.addBytes(chunk.size);
-                ctx_.progress(bytes_done.load(), ctx_.total_size, ctx_.speed_meter.getCurrentSpeed());
                 expected++;
 
-                int flush = (ctx_.device_type == DevType::HDD || ctx_.device_type == DevType::USB2) ? 2 : 1;
-                if (chunk.index % flush == 0) {
-                    if (fsync(ctx_.fd) != 0) {
-                        ctx_.log(LogLevel::Error, LogEvent::ProcessingFsyncFailed, "");
-                        err = true;
-                        break;
-                    }
-                }
-
-                bool processed_any = true;
-                while (processed_any && !err && !ctx_.stop_requested) {
-                    processed_any = false;
-                    
-                    for (auto it = reorder.begin(); it != reorder.end(); ) {
-                        if (it->index == expected) {
-                            if (!safe_pwrite(ctx_.fd, it->data->data(), it->size, it->offset)) {
-                                ctx_.log(LogLevel::Error, LogEvent::ChunkWriteError, std::to_string(it->index));
-                                err = true;
-                                break;
-                            }
-                            done++;
-                            bytes_done += it->size;
-                            ctx_.speed_meter.addBytes(it->size);
-                            ctx_.progress(bytes_done.load(), ctx_.total_size, ctx_.speed_meter.getCurrentSpeed());
-                            
-                            expected++;
-                            it = reorder.erase(it);
-                            processed_any = true;
-                        } else {
-                            ++it;
-                        }
-                    }
-                }
+                flush_reorder_buffer(reorder, expected, done, bytes_done, err);
             }
             write_q.close();
         });
@@ -373,37 +390,38 @@ bool runDataPipeline(const ProcessContext& ctx) {
 // ============================================================
 bool HeaderProcessEncrypt(
     int fd,
+
     const StorUnit& unit,
     const Botan::secure_vector<uint8_t>& master_key,
+
     uint64_t data_start_sector,
     uint64_t total_sectors,
+
     HdrBackup& backup_mgr,
     Botan::secure_vector<uint8_t>& xts_key,
     FSInfo& fs_info,
     std::function<void(LogLevel, LogEvent, const std::string&)> log) {
-        log(LogLevel::Info,
-            LogEvent::SaltGenerating, "");
+
+    log(LogLevel::Info, LogEvent::SaltGenerating, "");
     auto kdf_salt = KeyDeriv::generateSalt(KDF_SALT_SIZE);
+    
     if (kdf_salt.empty()) {
-        log(LogLevel::Error,
-             LogEvent::SaltError, "");
+        log(LogLevel::Error, LogEvent::SaltError, "");
         return false;
     }
-        log(LogLevel::Success,
+        log(LogLevel::Success, 
             LogEvent::SaltGenerated, "");
-
+            
         log(LogLevel::Info,
             LogEvent::KeyDeriving, "");
 
-        xts_key = KeyDeriv::deriveSubKey(master_key, kdf_salt, 64);
+    xts_key = KeyDeriv::deriveSubKey(master_key, kdf_salt, 64);
 
     if (xts_key.empty()) {
-        log(LogLevel::Error,
-             LogEvent::KeyDeriveError, "");
+        log(LogLevel::Error, LogEvent::KeyDeriveError, "");
         return false;
     }
-    log(LogLevel::Success,
-         LogEvent::KeyDerived, "");
+    log(LogLevel::Success, LogEvent::KeyDerived, "");
 
     EncUnitHdr hdr{};
     memcpy(hdr.kdf_salt, kdf_salt.data(), KDF_SALT_SIZE);
@@ -413,61 +431,50 @@ bool HeaderProcessEncrypt(
     hdr.fs_info = fs_info;
 
     if (!safe_pread(fd, hdr.orig_sector0, sizeof(hdr.orig_sector0), 0)) {
-        log(LogLevel::Error,
-             LogEvent::Sector0ReadFailed, "");
+        log(LogLevel::Error, LogEvent::Sector0ReadFailed, "");
         return false;
     }
-    log(LogLevel::Info,
-         LogEvent::Sector0BackedUp, "");
+    log(LogLevel::Info, LogEvent::Sector0BackedUp, "");
 
-    log(LogLevel::Info,
-         LogEvent::KmacCalculating, "");
+    log(LogLevel::Info, LogEvent::KmacCalculating, "");
     try {
         KMACProc Kmac(master_key);
         auto m = Kmac.calculate(reinterpret_cast<uint8_t*>(&hdr), offsetof(EncUnitHdr, Kmac));
         if (m.size() == KMAC_SIZE) {
             memcpy(hdr.Kmac, m.data(), KMAC_SIZE);
         } else {
-            log(LogLevel::Error,
-                 LogEvent::KmacSizeError, "");
+            log(LogLevel::Error, LogEvent::KmacSizeError, "");
             return false;
         }
     } catch (const std::exception& e) {
-        log(LogLevel::Error,
-             LogEvent::KmacError, e.what());
+        log(LogLevel::Error, LogEvent::KmacError, e.what());
         return false;
     }
 
     if (backup_mgr.saveHeader(unit.device_path, hdr, master_key)) {
-        log(LogLevel::Success,
-             LogEvent::BackupSaved, "");
+        log(LogLevel::Success, LogEvent::BackupSaved, "");
     } else {
-        log(LogLevel::Error,
-             LogEvent::BackupSaveFailed, "");
+        log(LogLevel::Error, LogEvent::BackupSaveFailed, "");
         return false;
     }
 
-    log(LogLevel::Info,
-         LogEvent::HeaderWriting, "");
+    log(LogLevel::Info, LogEvent::HeaderWriting, "");
     {
         DirectIOGuard guard(fd);
         if (!guard.valid()) return false;
         
         if (!safe_pwrite(fd, &hdr, sizeof(hdr), HEADER_OFFSET_SECTORS * SECTOR_SIZE)) {
-            log(LogLevel::Error,
-                 LogEvent::HeaderWriting, strerror(errno));
+            log(LogLevel::Error, LogEvent::HeaderWriting, strerror(errno));
             return false;
         }
     }
     
     if (fsync(fd) != 0) {
-        log(LogLevel::Error,
-             LogEvent::HeaderWriting, strerror(errno));
+        log(LogLevel::Error, LogEvent::HeaderWriting, strerror(errno));
         return false;
     }
     
-    log(LogLevel::Success,
-         LogEvent::HeaderWritten, "");
+    log(LogLevel::Success, LogEvent::HeaderWritten, "");
     return true;
 }
 
@@ -483,46 +490,38 @@ bool HeaderProcessDecrypt(
     uint64_t& data_start_sector,
     FSInfo& fs_info,
     std::function<void(LogLevel, LogEvent, const std::string&)> log) {
+
     EncUnitHdr hdr;
-    log(LogLevel::Info,
-         LogEvent::HeaderVerified, "reading");
+    log(LogLevel::Info, LogEvent::HeaderVerified, "reading");
 
     bool valid_header = read_enc_header(fd, hdr);
 
     if (!valid_header) {
-        log(LogLevel::Warning,
-             LogEvent::HeaderReadFailed, "");
-        log(LogLevel::Info,
-             LogEvent::HeaderBackupAttempting, "");
+        log(LogLevel::Warning, LogEvent::HeaderReadFailed, "");
+        log(LogLevel::Info, LogEvent::HeaderBackupAttempting, "");
 
         if (backup_mgr.loadHeader(unit.device_path, hdr, master_key)) {
-            log(LogLevel::Success,
-                 LogEvent::BackupLoaded, "");
+            log(LogLevel::Success, LogEvent::BackupLoaded, "");
         } else {
-            log(LogLevel::Error,
-                 LogEvent::BackupLoadFailed, "");
+            log(LogLevel::Error, LogEvent::BackupLoadFailed, "");
             return false;
         }
     }
-        log(LogLevel::Info, 
-            LogEvent::KeyDeriving, "");
 
+    log(LogLevel::Info, LogEvent::KeyDeriving, "");
     Botan::secure_vector<uint8_t> kdf_salt(KDF_SALT_SIZE);
     memcpy(kdf_salt.data(), hdr.kdf_salt, KDF_SALT_SIZE);
     
     xts_key = KeyDeriv::deriveSubKey(master_key, kdf_salt, 64);
     if (xts_key.empty()) {
-        log(LogLevel::Error,
-             LogEvent::KeyDeriveError, "");
+        log(LogLevel::Error, LogEvent::KeyDeriveError, "");
         return false;
     }
-        log(LogLevel::Success,
-             LogEvent::KeyDerived, "");
+    log(LogLevel::Success, LogEvent::KeyDerived, "");
 
-        log(LogLevel::Info,
-             LogEvent::KmacCalculating, "verificando");
-
-    try { KMACProc Kmac(master_key);
+    log(LogLevel::Info, LogEvent::KmacCalculating, "verificando");
+    try {
+        KMACProc Kmac(master_key);
         if (!Kmac.verify(reinterpret_cast<uint8_t*>(&hdr), offsetof(EncUnitHdr, Kmac), hdr.Kmac, KMAC_SIZE)) {
             log(LogLevel::Error, LogEvent::KmacFailed, "");
             return false;
