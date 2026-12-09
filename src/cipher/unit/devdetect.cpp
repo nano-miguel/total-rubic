@@ -8,21 +8,22 @@
 #include <unistd.h>
 #include <string>
 #include <string_view>
+#include <filesystem>
 
 namespace {
 
 /* 
- * Lee un archivo del sistema  y limpia los saltos 
+ * Lee un archivo del sistema y limpia los saltos de línea.
  */
 std::string readSysFile(const std::string& path) {
-     std::ifstream file(path);
-     std::string line;
+    std::ifstream file(path);
+    std::string line;
     
     if (!std::getline(file, line)) {
-    return "";
+        return "";
     }
     line.erase(line.find_last_not_of(" \n\r\t") + 1);
-    return line;  //  desborda a 0, por lo que si no encuentra nada, borra todo.
+    return line;
 }
 
 }  
@@ -48,7 +49,8 @@ std::string DevDetect::getSysPath(
  * Comprueba si el dispositivo está conectado mediante bus USB.
  */
 bool DevDetect::checkUSB(
-    const std::string& syspath) {/*Analizar archivo en busca de la firma USB*/
+    const std::string& syspath) {
+    /* Analizar archivo en busca de la firma USB */
     std::ifstream uevent_file(syspath + "/device/uevent");
     std::string line;
 
@@ -56,22 +58,24 @@ bool DevDetect::checkUSB(
         auto it = std::search(
             line.begin(), 
             line.end(), 
-            "usb", "usb" + 3,[](char c1, char c2){ 
-        return std::toupper(c1) == std::toupper(c2); });  
+            "usb", "usb" + 3, [](char c1, char c2){ 
+                return std::toupper(c1) == std::toupper(c2); 
+            });  
             
         if (it != line.end()) {
-        return true;
+            return true;
         }
     }
 
-    /* Verificar el controlador del usb*/
-    char buf[256];
-    ssize_t len = readlink(syspath.c_str(), buf, sizeof(buf) - 1);
-        if (len != -1) {
-            buf[len] = '\0';
-        if (std::string_view(buf).find("usb") != std::string_view::npos) {
+    /* 
+     * FIX CWE-362: Se reemplazó readlink() por std::filesystem::read_symlink.
+     * Esto evita el uso de buffers de C propensos a desbordamientos o condiciones
+     * de carrera si el enlace cambia mientras se lee.
+     */
+    std::error_code ec;
+    auto target = std::filesystem::read_symlink(syspath, ec);
+    if (!ec && target.string().find("usb") != std::string::npos) {
         return true;
-        }
     }
 
     return false;
@@ -98,7 +102,7 @@ bool DevDetect::isRemovable(
 }
 
 /*
- * Identifica y clasifica el tipo de dispositio
+ * Identifica y clasifica el tipo de dispositivo
  */
 DevType DevDetect::detect(
     const std::string& device) {
@@ -107,30 +111,29 @@ DevType DevDetect::detect(
         devname.remove_prefix(5);
     }
 
-    /* Detección por nombre no I/O*/
+    /* Detección por nombre (sin I/O) */
     if (checkNVMe(std::string(devname)))
-    return DevType::NVME;
+        return DevType::NVME;
     if (checkSD(std::string(devname)))   
-    return DevType::SD_CARD;
+        return DevType::SD_CARD;
 
-    /* Detección por sysfs (I/O)*/
+    /* Detección por sysfs (con I/O) */
     std::string syspath = getSysPath(device);
 
-    /*  usb o extraíble intentamos leer la velocidad.*/
+    /* Si es USB o extraíble, intentamos leer la velocidad. */
     if (checkUSB(syspath) || isRemovable(syspath)) {
         try {
             return std::stoi(readSpeed(syspath)) >= 500 ? DevType::USB3 : DevType::USB2;
-        }   catch (...) {     // y asume USB2
+        } catch (...) {     
             return DevType::USB2;
         }
     }
 
-    //  Si no es USB/SD, evaluamos si es HDD o SSD.
+    // Si no es USB/SD, evaluamos si es HDD o SSD.
     std::string rot_val = readSysFile(syspath + "/queue/rotational");
     
-    //  salimos temprano.
+    // Salimos temprano si no hay datos.
     if (rot_val.empty()) return DevType::UNKNOWN;
 
-    // "rot_val" tiene algo xd.
     return rot_val == "0" ? DevType::SSD_SATA : DevType::HDD;
 }
