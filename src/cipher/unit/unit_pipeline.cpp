@@ -108,9 +108,12 @@ bool AESXTSProc::processBuffer(uint8_t* data, size_t size, uint64_t start_sector
     for (size_t s = 0; s < num_sectors; s++) {
         uint64_t sector_num = start_sector + s;
         uint8_t tweak[16] = {0};
+
         std::memcpy(tweak, &sector_num, 8);
         botan_xts_->start(tweak, 16);
+        
         Botan::secure_vector<uint8_t> buf(data + s * SECTOR_SIZE, data + (s + 1) * SECTOR_SIZE);
+
         botan_xts_->finish(buf);
         std::memcpy(data + s * SECTOR_SIZE, buf.data(), SECTOR_SIZE);
     }
@@ -129,11 +132,15 @@ public:
         int fd;
         uint64_t total_size;
         uint64_t data_start_sector;
+
         const ThCfg& cfg;
         DevType device_type;
+
         const Botan::secure_vector<uint8_t>& xts_key;
         bool encrypt;
+
         SpeedMtr& speed_meter;
+
         std::atomic<bool>& stop_requested;
         std::function<void(LogLevel, LogEvent, const std::string&)> log;
         std::function<void(uint64_t, uint64_t, double)> progress;
@@ -172,9 +179,9 @@ public:
             err = true;
         }
 
-        if (err) ctx_.log(LogLevel::Error, LogEvent::ProcessingFailed, "");
+        if (err) ctx_.log(LogLevel::Error,  LogEvent::ProcessingFailed, "");
         else if (ctx_.stop_requested) ctx_.log(LogLevel::Warning, LogEvent::ProcessingStopped, "");
-        else ctx_.log(LogLevel::Success, LogEvent::ProcessingComplete, "");
+        else ctx_.log(LogLevel::Success,  LogEvent::ProcessingComplete, "");
 
         return !err && done == total_chunks && !ctx_.stop_requested;
     }
@@ -186,14 +193,17 @@ private:
         return std::thread([this, &read_q, chunk_size, total_chunks, &err]() {
             for (uint64_t c = 0; c < total_chunks && !err && !ctx_.stop_requested; c++) {
                 PipeChunk chunk(chunk_size, ctx_.cfg.use_direct_io);
+
                 uint64_t rel_offset = c * chunk_size;
+
                 chunk.offset = ctx_.data_start_sector * SECTOR_SIZE + rel_offset;
                 chunk.size = std::min<uint64_t>(chunk_size, ctx_.total_size - rel_offset);
                 chunk.start_sector = chunk.offset / SECTOR_SIZE;
                 chunk.index = c;
 
                 if (!safe_pread(ctx_.fd, chunk.data->data(), chunk.size, chunk.offset)) {
-                    ctx_.log(LogLevel::Error, LogEvent::ChunkReadError, std::to_string(c));
+                    ctx_.log(LogLevel::Error, 
+                            LogEvent::ChunkReadError, std::to_string(c));
                     err = true;
                     break;
                 }
@@ -204,7 +214,11 @@ private:
         });
     }
 
-    std::vector<std::thread> spawn_workers(LimQueue<PipeChunk>& read_q, LimQueue<PipeChunk>& write_q, size_t chunk_size, std::atomic<bool>& err) {
+    std::vector<std::thread> spawn_workers(
+        LimQueue<PipeChunk>& read_q, 
+        LimQueue<PipeChunk>& write_q, 
+
+        size_t chunk_size, std::atomic<bool>& err) {
         int ncpu = ctx_.cfg.num_threads > 0 ? ctx_.cfg.num_threads : 4;
         std::vector<std::thread> workers;
         workers.reserve(ncpu);
@@ -216,7 +230,8 @@ private:
 
                 while (read_q.pop(chunk) && !err && !ctx_.stop_requested) {
                     if (!proc.processBuffer(chunk.data->data(), chunk.size, chunk.start_sector)) {
-                        ctx_.log(LogLevel::Error, LogEvent::ChunkProcessError, std::to_string(chunk.index));
+                        ctx_.log(LogLevel::Error, 
+                                LogEvent::ChunkProcessError, std::to_string(chunk.index));
                         err = true;
                         break;
                     }
@@ -228,9 +243,14 @@ private:
         return workers;
     }
 
-    bool write_single_chunk(PipeChunk& chunk, bool do_fsync, std::atomic<uint64_t>& done, std::atomic<uint64_t>& bytes_done, std::atomic<bool>& err) {
+    bool write_single_chunk(PipeChunk& chunk, 
+        bool do_fsync, 
+        std::atomic<uint64_t>& done, 
+        std::atomic<uint64_t>& bytes_done,
+        std::atomic<bool>& err) {
         if (!safe_pwrite(ctx_.fd, chunk.data->data(), chunk.size, chunk.offset)) {
-            ctx_.log(LogLevel::Error, LogEvent::ChunkWriteError, std::to_string(chunk.index));
+            ctx_.log(LogLevel::Error, 
+                    LogEvent::ChunkWriteError, std::to_string(chunk.index));
             err = true;
             return false;
         }
@@ -242,8 +262,9 @@ private:
         if (do_fsync) {
             int flush = (ctx_.device_type == DevType::HDD || ctx_.device_type == DevType::USB2) ? 2 : 1;
             if (chunk.index % flush == 0) {
-                if (fsync(ctx_.fd) != 0) {
-                    ctx_.log(LogLevel::Error, LogEvent::ProcessingFsyncFailed, "");
+            if (fsync(ctx_.fd) != 0) {
+                ctx_.log(LogLevel::Error, 
+                        LogEvent::ProcessingFsyncFailed, "");
                     err = true;
                     return false;
                 }
@@ -252,21 +273,29 @@ private:
         return true;
     }
 
-    void flush_reorder_buffer(std::vector<PipeChunk>& reorder, uint64_t& expected, std::atomic<uint64_t>& done, std::atomic<uint64_t>& bytes_done, std::atomic<bool>& err) {
+    void flush_reorder_buffer(std::vector<PipeChunk>& reorder, 
+        uint64_t& expected, 
+        std::atomic<uint64_t>& done, 
+        std::atomic<uint64_t>& bytes_done,
+        std::atomic<bool>& err) {
         bool processed_any = true;
         while (processed_any && !err && !ctx_.stop_requested) {
             processed_any = false;
             for (auto it = reorder.begin(); it != reorder.end(); ) {
                 if (it->index == expected) {
-                    if (!safe_pwrite(ctx_.fd, it->data->data(), it->size, it->offset)) {
-                        ctx_.log(LogLevel::Error, LogEvent::ChunkWriteError, std::to_string(it->index));
-                        err = true;
-                        return;
+                if (!safe_pwrite(ctx_.fd, it->data->data(), it->size, it->offset)) {
+                    ctx_.log(LogLevel::Error, LogEvent::ChunkWriteError, std::to_string(it->index));
+                    err = true;
+                    return;
                     }
                     done++;
                     bytes_done += it->size;
+
                     ctx_.speed_meter.addBytes(it->size);
-                    ctx_.progress(bytes_done.load(), ctx_.total_size, ctx_.speed_meter.getCurrentSpeed());
+                    ctx_.progress(bytes_done.load(),
+                    ctx_.total_size,
+                    ctx_.speed_meter.getCurrentSpeed());
+
                     expected++;
                     it = reorder.erase(it);
                     processed_any = true;
@@ -320,11 +349,16 @@ bool runDataPipeline(const ProcessContext& ctx) {
     return pipeline.run();
 }
 
-bool HeaderProcessEncrypt(int fd, const StorUnit& unit, const Botan::secure_vector<uint8_t>& master_key,
-    uint64_t data_start_sector, uint64_t total_sectors, HdrBackup& backup_mgr,
-    Botan::secure_vector<uint8_t>& xts_key, FSInfo& fs_info,
+bool HeaderProcessEncrypt(int fd,
+    const StorUnit& unit, 
+    const Botan::secure_vector<uint8_t>& master_key,
+
+    uint64_t data_start_sector,
+    uint64_t total_sectors, HdrBackup& backup_mgr,
+
+    Botan::secure_vector<uint8_t>& xts_key,
+    FSInfo& fs_info,
     std::function<void(LogLevel, LogEvent, const std::string&)> log) {
-    
     log(LogLevel::Info,
          LogEvent::SaltGenerating, "");
     auto kdf_salt = KeyDeriv::generateSalt(KDF_SALT_SIZE);
@@ -369,12 +403,14 @@ bool HeaderProcessEncrypt(int fd, const StorUnit& unit, const Botan::secure_vect
         KMACProc Kmac(master_key);
         auto m = Kmac.calculate(reinterpret_cast<uint8_t*>(&hdr), offsetof(EncUnitHdr, Kmac));
         if (m.size() == KMAC_SIZE) memcpy(hdr.Kmac, m.data(), KMAC_SIZE);
+
         else {
-            log(LogLevel::Error, LogEvent::KmacSizeError, "");
+            log(LogLevel::Error, 
+                LogEvent::KmacSizeError, "");
             return false;
         }
     } catch (const std::exception& e) {
-        log(LogLevel::Error, 
+            log(LogLevel::Error, 
             LogEvent::KmacError, e.what());
         return false;
     }
@@ -391,6 +427,7 @@ bool HeaderProcessEncrypt(int fd, const StorUnit& unit, const Botan::secure_vect
             LogEvent::HeaderWriting, "");
     {
         DirectIOGuard guard(fd);
+
         if (!guard.valid()) return false;
         if (!safe_pwrite(fd, &hdr, sizeof(hdr), HEADER_OFFSET_SECTORS * SECTOR_SIZE)) {
             log(LogLevel::Error, 
@@ -413,14 +450,17 @@ bool HeaderProcessDecrypt(int fd,
     const Botan::secure_vector<uint8_t>& master_key,
     HdrBackup& backup_mgr, Botan::secure_vector<uint8_t>& xts_key, uint64_t& data_start_sector, FSInfo& fs_info,
     std::function<void(LogLevel, LogEvent, const std::string&)> log) {
-    
     EncUnitHdr hdr;
-    log(LogLevel::Info, LogEvent::HeaderVerified, "reading");
+
+    log(LogLevel::Info, 
+        LogEvent::HeaderVerified, "reading");
+
     bool valid_header = read_enc_header(fd, hdr);
 
     if (!valid_header) {
         log(LogLevel::Warning, 
             LogEvent::HeaderReadFailed, "");
+
         log(LogLevel::Info, 
             LogEvent::HeaderBackupAttempting, "");
 
@@ -438,8 +478,10 @@ bool HeaderProcessDecrypt(int fd,
     Botan::secure_vector<uint8_t> kdf_salt(KDF_SALT_SIZE);
     memcpy(kdf_salt.data(), hdr.kdf_salt, KDF_SALT_SIZE);
     xts_key = KeyDeriv::deriveSubKey(master_key, kdf_salt, 64);
+
     if (xts_key.empty()) {
-        log(LogLevel::Error, LogEvent::KeyDeriveError, "");
+        log(LogLevel::Error, 
+            LogEvent::KeyDeriveError, "");
         return false;
     }
         log(LogLevel::Success, 
