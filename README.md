@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/platform-Linux-lightgrey.svg" alt="Linux">
 </p>
 
-**Rubic-A** es una suite criptográfica nativa escrita desde cero en **C++20** para entornos Linux. Combina cifrado de dispositivos completos, cifrado de archivos con ofuscación de nombres, gestión de claves en baúl y compartición P2P con criptografía post-cuántica (**Kyber1024 + Dilithium**).
+**Rubic** es una app de cifrado para entornos Linux. Combina cifrado de dispositivos completos, cifrado de archivos con cifrado de nombres, gestión de claves en baúl y compartición P2P con criptografía post-cuántica Kyber
 
 > **Aviso importante:** Rubic-A se encuentra en fase **v1.0-alpha**. El software no ha sido auditado externamente y puede contener errores. **No lo utilices con datos críticos sin tener copias de seguridad verificadas.** Consulta [SECURITY.md](SECURITY.md) para todas las limitaciones conocidas.
 
