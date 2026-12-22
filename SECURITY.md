@@ -3,20 +3,6 @@
 Rubic-A está actualmente en fase **v1.0-alpha** 
 ---
 
-## Reportar una vulnerabilidad
-
-**No abras un issue público con detalles explotables.**
-
-1. Usa **GitHub Security Advisories** (pestaña *Security → Report a vulnerability*) en este repositorio, o contacta directamente al mantenedor.
-2. Incluye:
-   - Módulo afectado: `core`, `keygest`, `cipher/unit`, `cipher/universal`, `share`, `ui`.
-   - Descripción técnica del fallo e impacto (pérdida de datos, bypass de autenticación, fuga de clave, DoS, etc.).
-   - Pasos de reproducción o PoC mínima (sin incluir claves reales ni discos personales).
-   - Distribución, kernel (`uname -a`), versión de Botan 3 y compilador.
-3. Objetivo de respuesta inicial: 48–72 horas. Divulgación coordinada tras el fix.
-
----
-
 ## Limitaciones conocidas y restricciones de diseño (v1.0-alpha)
 
 Estas son limitaciones **reales y documentadas** del diseño actual. No son fallos ocultos; están declaradas para que cualquier usuario o auditor las conozca antes de usar el software.
