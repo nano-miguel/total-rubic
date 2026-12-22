@@ -1,7 +1,5 @@
 # Política de Seguridad de Rubic-A
 
-## Versiones soportadas
-
 Rubic-A está actualmente en fase **v1.0-alpha** 
 ---
 
