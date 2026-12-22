@@ -35,8 +35,3 @@ Estas son limitaciones **reales y documentadas** del diseño actual. No son fall
 - Mitigación: borrar manualmente restos `.tmp` y asegurarse de que el directorio tenga permisos restrictivos.
 
 ### 6. Sin tests automatizados ni CI todavía
-
-## Buenas prácticas para reportes
-
-- No adjuntes claves privadas, contraseñas, `*.vault`, `*.dat` de claves ni volcados de memoria.
-- Si reportas un fallo de `Unit`, indica si fue con `O_DIRECT`, tipo de disco (NVMe/USB/HDD) y sistema de archivos.
