@@ -13,7 +13,7 @@ Estas son limitaciones **reales y documentadas** del diseño actual. No son fall
 - No es crítico para nombres normales, pero es una limitación real de formato en 
 
 ### 2. Atadura al dispositivo (`machine-id` / `hostname`): un solo dispositivo
-- La derivación de claves de sistema `Crypto::get_system_key`combina `hostname`, `machine-id` y el contexto (`SYSTEM_ROOT`, `username`, etc.) mediante SHA-256/HMAC.
+- La derivación de claves de sistema `Crypto::get_system_key`combina `hostname`, `machine-id`
 - Consecuencia: **los baúles/credenciales de usuario y claves ligadas al sistema están atados a ese equipo/instalación**. Si mueves los archivos a otro dispositivo, clonas la VM, cambias el `hostname` o regeneras `/etc/machine-id`, el descifrado fallará.
 - Uso previsto actual: **descifrar en el mismo dispositivo donde se creó**, salvo que se migre explícitamente el entorno.
 - `NameKeyMgr` también usa un binding de sistema (`RUBIC_CIPHER_SECURE_V2_` + `uid` vía PBKDF2).
