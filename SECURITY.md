@@ -22,7 +22,7 @@ Estas son limitaciones **reales y documentadas** del diseño actual. No son fall
 - `KMACProc` intenta `KMAC-256(512)`, luego `HMAC(SHA-3(512))` y por último `HMAC(SHA-512)`.
 - `EncUnitHdr` **no guarda qué algoritmo MAC se usó**.
 - Riesgo: si un disco se cifra en un entorno con KMAC y se intenta verificar en otro entorno donde Botan cae al fallback HMAC, `verify()` puede fallar aunque la clave maestra sea correcta.
-- Plan `v0.2`: fijar un único MAC o añadir `mac_algo_id` + versión de header.
+- plan para futuro es eliminar las demas y unicamente manteniendo KMAC como unica manera 
 
 ### 4. Archivos `.tmp` durante el descifrado
 - Al descifrar archivos/directorios se escribe un `.tmp` en el mismo directorio antes del `rename()` atómico.
