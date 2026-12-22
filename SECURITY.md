@@ -3,12 +3,6 @@
 ## Versiones soportadas
 
 Rubic-A está actualmente en fase **v1.0-alpha** (desarrollador único, sin auditoría externa). Solo la rama `main` y el tag `v1.0-alpha` reciben parches de seguridad.
-
-| Versión | Soportada |
-| :--- | :--- |
-| `v1.0-alpha` (`main`) | ✅ Sí |
-| Versiones anteriores / forks | ❌ No |
-
 ---
 
 ## ⚠️ Advertencia crítica de estado Alpha
@@ -66,12 +60,6 @@ Estas son limitaciones **reales y documentadas** del diseño actual. No son fall
 - Mitigación: borrar manualmente restos `.tmp` y asegurarse de que el directorio tenga permisos restrictivos.
 
 ### 6. Sin tests automatizados ni CI todavía
-
-### 7. Falsos positivos conocidos en análisis estático
-- `unit_os.cpp` (`execvp`) y `read-unit.cpp` (`execl` de `lsblk`) están marcados como CWE-78 por analizadores estáticos, pero **no invocan shell** y las rutas `/dev/...` están validadas (`isValidDevicePath`). No hay inyección de comandos.
-- `chmod` tras `open(..., 0600)` fue eliminado para evitar CWE-362; los archivos de clave nacen con permisos `0600`.
-
----
 
 ## Buenas prácticas para reportes
 
