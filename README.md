@@ -13,7 +13,7 @@
 
 **Rubic** es una app de cifrado para entornos Linux. Combina cifrado de dispositivos completos, cifrado de archivos con cifrado de nombres, gestión de claves en baúl y compartición P2P con criptografía post-cuántica Kyber
 
-> **Aviso importante:** Rubic-A se encuentra en fase **v1.0-alpha**. El software no ha sido auditado externamente y puede contener errores. **No lo utilices con datos críticos sin tener copias de seguridad verificadas.** Consulta [SECURITY.md](SECURITY.md) para todas las limitaciones conocidas.
+> **Aviso importante** Rubic-A se encuentra en fase **v1.0-alpha**. El software no ha sido auditado externamente y puede contener errores y no se recomienda en datos criticos Consulta [SECURITY.md](SECURITY.md) para todas las limitaciones conocidas.
 
 ---
 
