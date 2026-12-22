@@ -40,8 +40,8 @@ Estas son limitaciones **reales y documentadas** del diseño actual. No son fall
 
 ### 1. `NameObfus::obfuscate_name`: truncado a 251 caracteres (pérdida de nombre original)
 - En `cipher/universal/name_obfus.cpp`, si el nombre ofuscado en Base64 supera 251 caracteres, se recorta con `base64_name.resize(251)`.
-- Consecuencia: **nombres de archivo extremadamente largos pierden datos al ofuscarse** y no pueden desofuscarse de vuelta al nombre completo original.
-- No es crítico para nombres normales, pero es una limitación real de formato en `v1.0-alpha`.
+- Consecuencia: **nombres de archivo extremadamente largos pierden datos al ofuscarse** 
+- No es crítico para nombres normales, pero es una limitación real de formato en 
 
 ### 2. Atadura al dispositivo (`machine-id` / `hostname`): un solo dispositivo
 - La derivación de claves de sistema (`Crypto::get_system_key`) combina `hostname`, `/etc/machine-id` y el contexto (`SYSTEM_ROOT`, `username`, etc.) mediante SHA-256/HMAC.
@@ -66,8 +66,6 @@ Estas son limitaciones **reales y documentadas** del diseño actual. No son fall
 - Mitigación: borrar manualmente restos `.tmp` y asegurarse de que el directorio tenga permisos restrictivos.
 
 ### 6. Sin tests automatizados ni CI todavía
-- `v1.0-alpha` no incluye suite `ctest` ni pipeline CI.
-- Las pruebas se han realizado manualmente en Debian, Ubuntu, Linux Mint y Fedora, con AVX/AVX2 y discos NVMe/USB sin pérdida de datos, pero no hay cobertura automatizada.
 
 ### 7. Falsos positivos conocidos en análisis estático
 - `unit_os.cpp` (`execvp`) y `read-unit.cpp` (`execl` de `lsblk`) están marcados como CWE-78 por analizadores estáticos, pero **no invocan shell** y las rutas `/dev/...` están validadas (`isValidDevicePath`). No hay inyección de comandos.
