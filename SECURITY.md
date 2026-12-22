@@ -8,8 +8,8 @@ Rubic-A está actualmente en fase **v1.0-alpha**
 Estas son limitaciones **reales y documentadas** del diseño actual. No son fallos ocultos; están declaradas para que cualquier usuario o auditor las conozca antes de usar el software.
 
 ### 1. `NameObfus::obfuscate_name`: truncado a 251 caracteres (pérdida de nombre original)
-- En `cipher/universal/name_obfus.cpp`, si el nombre ofuscado en Base64 supera 251 caracteres, se recorta con `base64_name.resize(251)`.
-- Consecuencia: **nombres de archivo extremadamente largos pierden datos al ofuscarse** 
+- En `name_obfus.cpp` si el nombre ofuscado en Base64 supera 251 caracteres, se recorta con `base64_name.resize(251)`.
+- nombres de archivo extremadamente largos pierden datos al ofuscarse
 - No es crítico para nombres normales, pero es una limitación real de formato en 
 
 ### 2. Atadura al dispositivo (`machine-id` / `hostname`): un solo dispositivo
