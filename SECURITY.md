@@ -24,12 +24,7 @@ Estas son limitaciones **reales y documentadas** del diseño actual. No son fall
 - Riesgo: si un disco se cifra en un entorno con KMAC y se intenta verificar en otro entorno donde Botan cae al fallback HMAC, `verify()` puede fallar aunque la clave maestra sea correcta.
 - Plan `v0.2`: fijar un único MAC o añadir `mac_algo_id` + versión de header.
 
-### 4. Respaldos de cabecera bajo `sudo` (`$HOME` distinto)
-- Al elevar con `sudo`, el worker puede resolver `$HOME` como `/root`.
-- Los backups de cabecera (`HdrBackup`) pueden quedar en `/root/.local/share/RUBIC-A/backups`, invisibles para la UI que corre como usuario normal en `/home/<user>/.local/share/RUBIC-A/backups`.
-- Mitigación temporal: ejecutar con `sudo -E` preservando `HOME`/`XDG_DATA_HOME` o revisar manualmente la ruta de backup.
-
-### 5. Archivos `.tmp` durante el descifrado
+### 4. Archivos `.tmp` durante el descifrado
 - Al descifrar archivos/directorios se escribe un `.tmp` en el mismo directorio antes del `rename()` atómico.
 - En caso de fallo controlado se elimina; si el proceso muere abruptamente (corte de luz/kill -9), puede quedar un `.tmp` con texto plano en disco.
 - Mitigación: borrar manualmente restos `.tmp` y asegurarse de que el directorio tenga permisos restrictivos.
