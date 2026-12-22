@@ -2,16 +2,7 @@
 
 ## Versiones soportadas
 
-Rubic-A está actualmente en fase **v1.0-alpha** (desarrollador único, sin auditoría externa). Solo la rama `main` y el tag `v1.0-alpha` reciben parches de seguridad.
----
-
-## ⚠️ Advertencia crítica de estado Alpha
-
-- Rubic-A **NO ha sido auditado por terceros**.
-- No lo uses para proteger datos irremplazables sin copias de seguridad verificadas.
-- El motor criptográfico y los formatos de cabecera pueden cambiar en `v0.2`/`v1.0-beta`.
-- Si vas a cifrar un disco, prueba primero con un dispositivo/USB de laboratorio.
-
+Rubic-A está actualmente en fase **v1.0-alpha** 
 ---
 
 ## Reportar una vulnerabilidad
